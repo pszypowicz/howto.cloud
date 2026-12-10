@@ -1,0 +1,22 @@
+{
+	"name": "howto-cloud",
+	"main": "src/worker.js",
+	"compatibility_date": "2026-12-10",
+	"assets": {
+		"directory": "./public",
+		"binding": "ASSETS",
+		"not_found_handling": "404-page",
+		// Only the contact endpoint runs the Worker. Everything else is served as a static file.
+		"run_worker_first": ["/api/*"]
+	},
+	"vars": {
+		// Frontend hostnames that Turnstile tokens must come from.
+		"TURNSTILE_HOSTNAMES": "howto.cloud"
+	},
+	// Secrets, set with `wrangler secret put`:
+	//   TURNSTILE_SECRET  Turnstile widget secret key
+	//   CONTACT_EMAIL     address revealed after a passed Turnstile check
+	"observability": {
+		"enabled": true
+	}
+}

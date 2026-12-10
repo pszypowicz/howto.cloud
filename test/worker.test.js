@@ -1,0 +1,119 @@
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it } from "node:test";
+
+import worker from "../src/worker.js";
+
+const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+const realFetch = globalThis.fetch;
+
+const baseEnv = {
+	TURNSTILE_SECRET: "secret",
+	TURNSTILE_HOSTNAMES: "howto.cloud, www.howto.cloud",
+	CONTACT_EMAIL: "contact@example.com",
+	ASSETS: { fetch: async () => new Response("asset") },
+};
+
+let siteverifyCalls;
+
+function mockSiteverify(result) {
+	globalThis.fetch = async (url, init) => {
+		assert.equal(url, SITEVERIFY_URL);
+		siteverifyCalls.push(Object.fromEntries(init.body));
+		if (result instanceof Error) {
+			throw result;
+		}
+		return Response.json(result);
+	};
+}
+
+function post(body, headers = {}) {
+	return new Request("https://howto.cloud/api/contact", {
+		method: "POST",
+		headers: { "Content-Type": "application/json", ...headers },
+		body: typeof body === "string" ? body : JSON.stringify(body),
+	});
+}
+
+const passed = { success: true, action: "contact", hostname: "howto.cloud", "error-codes": [] };
+
+beforeEach(() => {
+	siteverifyCalls = [];
+});
+
+afterEach(() => {
+	globalThis.fetch = realFetch;
+});
+
+describe("/api/contact", () => {
+	it("returns the address for a valid token", async () => {
+		mockSiteverify(passed);
+		const response = await worker.fetch(post({ token: "t" }, { "CF-Connecting-IP": "203.0.113.7" }), baseEnv);
+		assert.equal(response.status, 200);
+		assert.deepEqual(await response.json(), { email: "contact@example.com" });
+		assert.equal(response.headers.get("Cache-Control"), "no-store");
+		assert.deepEqual(siteverifyCalls, [{ secret: "secret", response: "t", remoteip: "203.0.113.7" }]);
+	});
+
+	it("rejects a token with another action", async () => {
+		mockSiteverify({ ...passed, action: "login" });
+		const response = await worker.fetch(post({ token: "t" }), baseEnv);
+		assert.equal(response.status, 403);
+	});
+
+	it("rejects a token from another hostname", async () => {
+		mockSiteverify({ ...passed, hostname: "evil.example" });
+		const response = await worker.fetch(post({ token: "t" }), baseEnv);
+		assert.equal(response.status, 403);
+	});
+
+	it("rejects a token that siteverify does not accept", async () => {
+		mockSiteverify({ success: false, "error-codes": ["timeout-or-duplicate"] });
+		const response = await worker.fetch(post({ token: "t" }), baseEnv);
+		assert.equal(response.status, 403);
+	});
+
+	it("rejects testing-key results unless TURNSTILE_ALLOW_TEST_KEYS is true", async () => {
+		const testResult = { success: true, hostname: "example.com", metadata: { result_with_testing_key: true } };
+		mockSiteverify(testResult);
+		assert.equal((await worker.fetch(post({ token: "t" }), baseEnv)).status, 403);
+
+		const devEnv = { ...baseEnv, TURNSTILE_ALLOW_TEST_KEYS: "true" };
+		assert.equal((await worker.fetch(post({ token: "t" }), devEnv)).status, 200);
+	});
+
+	it("fails closed when siteverify is unreachable", async () => {
+		mockSiteverify(new Error("network down"));
+		const response = await worker.fetch(post({ token: "t" }), baseEnv);
+		assert.equal(response.status, 403);
+	});
+
+	it("rejects missing, empty and oversized tokens without calling siteverify", async () => {
+		mockSiteverify(passed);
+		for (const body of [{}, { token: "" }, { token: 42 }, { token: "x".repeat(2049) }, "not json", "x".repeat(5000)]) {
+			const response = await worker.fetch(post(body), baseEnv);
+			assert.equal(response.status, 403);
+		}
+		assert.equal(siteverifyCalls.length, 0);
+	});
+
+	it("answers 503 when the Worker is not configured", async () => {
+		mockSiteverify(passed);
+		const { CONTACT_EMAIL, ...env } = baseEnv;
+		const response = await worker.fetch(post({ token: "t" }), env);
+		assert.equal(response.status, 503);
+		assert.equal(siteverifyCalls.length, 0);
+	});
+
+	it("allows only POST", async () => {
+		const response = await worker.fetch(new Request("https://howto.cloud/api/contact"), baseEnv);
+		assert.equal(response.status, 405);
+		assert.equal(response.headers.get("Allow"), "POST");
+	});
+});
+
+describe("other paths", () => {
+	it("are served from static assets", async () => {
+		const response = await worker.fetch(new Request("https://howto.cloud/api/other"), baseEnv);
+		assert.equal(await response.text(), "asset");
+	});
+});

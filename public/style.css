@@ -1,0 +1,177 @@
+:root {
+	color-scheme: light dark;
+
+	--bg: #f5f6f7;
+	--fg: #0e1013;
+	--muted: #565c66;
+	--rule: rgb(14 16 19 / 0.22);
+	--accent: #1f5eff;
+	--cloud: rgb(14 16 19 / 0.13);
+
+	--sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+	--gutter: clamp(1.5rem, 5vw, 4.5rem);
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--bg: #0b0c0e;
+		--fg: #eceef1;
+		--muted: #969ca6;
+		--rule: rgb(236 238 241 / 0.26);
+		--accent: #7aa2ff;
+		--cloud: rgb(236 238 241 / 0.13);
+	}
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html {
+	background: var(--bg);
+	color: var(--fg);
+	font-family: var(--sans);
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+	text-rendering: optimizeLegibility;
+}
+
+body {
+	margin: 0;
+	min-height: 100vh;
+	min-height: 100svh;
+	display: grid;
+	grid-template-rows: auto 1fr;
+	padding: var(--gutter);
+}
+
+.sky {
+	position: fixed;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	z-index: -1;
+	pointer-events: none;
+}
+
+.wordmark {
+	font-size: 1rem;
+	font-weight: 600;
+	letter-spacing: -0.01em;
+}
+
+.card {
+	align-self: end;
+	max-width: 46rem;
+}
+
+h1 {
+	margin: 0;
+	font-size: clamp(2.75rem, 8.5vw, 6.5rem);
+	font-weight: 650;
+	line-height: 0.95;
+	letter-spacing: -0.04em;
+}
+
+h1 span {
+	display: block;
+}
+
+.tagline {
+	margin: 1.5rem 0 2.75rem;
+	font-size: clamp(1.125rem, 2.4vw, 1.625rem);
+	line-height: 1.3;
+	letter-spacing: -0.01em;
+	color: var(--muted);
+}
+
+.tagline em {
+	font-style: normal;
+	color: var(--accent);
+}
+
+.links {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0.75rem 2rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: 1.0625rem;
+}
+
+.links a,
+.links button {
+	padding: 0 0 0.15em;
+	border: 0;
+	border-bottom: 1px solid var(--rule);
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-decoration: none;
+	cursor: pointer;
+	transition: color 120ms ease, border-color 120ms ease;
+}
+
+.links a:hover,
+.links button:hover {
+	color: var(--accent);
+	border-color: currentColor;
+}
+
+.links a:focus-visible,
+.links button:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 4px;
+	border-radius: 2px;
+}
+
+.links button:disabled {
+	cursor: progress;
+	color: var(--muted);
+}
+
+.contact {
+	display: flex;
+	align-items: baseline;
+	gap: 0.75rem;
+}
+
+.contact .copy {
+	border-bottom-color: transparent;
+	color: var(--muted);
+	font-size: 0.875em;
+}
+
+.challenge:empty {
+	display: none;
+}
+
+.challenge {
+	margin-top: 1.5rem;
+}
+
+.status {
+	min-height: 1.4em;
+	margin: 1rem 0 0;
+	font-size: 0.9375rem;
+	color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.links a,
+	.links button {
+		transition: none;
+	}
+}
+
+@media print {
+	.sky,
+	.challenge,
+	.status {
+		display: none;
+	}
+}

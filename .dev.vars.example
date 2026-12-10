@@ -1,0 +1,6 @@
+# Copy to .dev.vars for local development with `wrangler dev`.
+# These are Turnstile's public testing keys. The secret passes every token.
+TURNSTILE_SECRET=1x0000000000000000000000000000000AA
+TURNSTILE_ALLOW_TEST_KEYS=true
+TURNSTILE_HOSTNAMES=localhost,127.0.0.1
+CONTACT_EMAIL=contact@example.com
