@@ -186,6 +186,10 @@ function start(canvas, context) {
 		lastFrame = now;
 
 		if (clock - fieldClock >= FIELD_INTERVAL) {
+			if (bitmapMismatch()) {
+				relayout();
+				return;
+			}
 			updateField();
 			fieldClock = clock;
 			needsDraw = true;
@@ -229,14 +233,54 @@ function start(canvas, context) {
 		}
 	}
 
-	let resizeTimer = 0;
-	window.addEventListener("resize", () => {
+	// The bitmap must match the canvas box, or the browser stretches it and the
+	// characters look squeezed. Mobile browsers can change the box without a resize
+	// event, for example when the tab returns from the tab overview or the
+	// back-forward cache, so the size is also checked at every field update.
+	function bitmapMismatch() {
+		const ratio = Math.min(window.devicePixelRatio || 1, 2);
+		return (
+			ratio !== dpr ||
+			Math.round(canvas.clientWidth * ratio) !== canvas.width ||
+			Math.round(canvas.clientHeight * ratio) !== canvas.height
+		);
+	}
+
+	function relayout() {
 		clearTimeout(resizeTimer);
-		resizeTimer = setTimeout(() => {
-			layout();
-			renderStill(); // layout() clears the canvas, so draw at once instead of on the next frame
-			refresh();
-		}, 150);
+		layout();
+		renderStill(); // layout() clears the canvas, so draw at once instead of on the next frame
+		refresh();
+	}
+
+	// Mobile browsers can discard a hidden page's canvas, so draw every cell again.
+	function repaint() {
+		context.clearRect(0, 0, canvas.width, canvas.height);
+		shown.fill(-1);
+		needsDraw = true;
+		if (reducedMotion.matches) {
+			draw(false);
+		}
+	}
+
+	let resizeTimer = 0;
+	const scheduleLayout = () => {
+		clearTimeout(resizeTimer);
+		resizeTimer = setTimeout(relayout, 100);
+	};
+	window.addEventListener("resize", scheduleLayout);
+	new ResizeObserver(() => {
+		if (bitmapMismatch()) {
+			scheduleLayout();
+		}
+	}).observe(canvas);
+	window.addEventListener("pageshow", (event) => {
+		if (event.persisted) {
+			repaint();
+			if (bitmapMismatch()) {
+				relayout();
+			}
+		}
 	});
 
 	function aim(x, y) {
@@ -305,7 +349,18 @@ function start(canvas, context) {
 		new ResizeObserver(refreshFade).observe(text);
 	}
 
-	document.addEventListener("visibilitychange", () => (document.hidden ? pause() : play()));
+	document.addEventListener("visibilitychange", () => {
+		if (document.hidden) {
+			pause();
+			return;
+		}
+		if (bitmapMismatch()) {
+			relayout();
+		} else {
+			repaint();
+			play();
+		}
+	});
 	reducedMotion.addEventListener("change", refresh);
 	darkScheme.addEventListener("change", () => {
 		buildAtlas();
