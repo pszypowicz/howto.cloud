@@ -6,7 +6,7 @@
 	--muted: #565c66;
 	--rule: rgb(14 16 19 / 0.22);
 	--accent: #1f5eff;
-	--cloud: rgb(14 16 19 / 0.13);
+	--cloud: rgb(14 16 19 / 0.22);
 
 	--sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 	--gutter: clamp(1.5rem, 5vw, 4.5rem);
