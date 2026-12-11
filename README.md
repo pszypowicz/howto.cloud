@@ -51,4 +51,4 @@ The first deployment needed these steps:
 
 ## Link preview image
 
-`public/og.png` is a 1200 by 630 screenshot of the page in dark mode, with "reduce motion" on and the links hidden. If you change the name or the tagline, take the screenshot again.
+`public/og.png` is a 1200 by 630 screenshot of the page in dark mode, with "reduce motion" on and the links and the corner buttons hidden. If you change the name or the tagline, take the screenshot again.
