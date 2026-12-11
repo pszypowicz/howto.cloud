@@ -141,14 +141,15 @@ h1 span {
 	color: var(--muted);
 }
 
-/* Wide enough for the revealed address and its Copy button, so the reveal does not
-   reflow the links. It never exceeds the row, so large text sizes still fit. */
+/* Wide enough for the revealed address and its Copy button in wide fallback fonts too,
+   so the reveal does not reflow the links. It never exceeds the row, so large text
+   sizes still fit. */
 .contact {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: baseline;
 	gap: 0 0.75rem;
-	min-width: min(12.75em, 100%);
+	min-width: min(14em, 100%);
 	overflow-wrap: anywhere;
 }
 
@@ -161,9 +162,13 @@ h1 span {
 	font-size: 0.875em;
 }
 
-/* An interactive challenge is rare. It appears above the name, so nothing moves. */
+/* Turnstile puts a hidden widget here for every check. Only an interactive challenge,
+   which is rare, takes space, and it appears above the name. */
 .challenge {
 	order: -1;
+}
+
+.challenge.is-interactive {
 	margin-bottom: 1.5rem;
 }
 
