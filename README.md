@@ -14,6 +14,18 @@ You need Node.js and Wrangler.
 
 On `localhost`, private network addresses and `.local` names, the page uses Turnstile's testing site key instead of the production key. To test on a phone, run `wrangler dev --ip 0.0.0.0` and open the computer's network address on the phone. The Copy button does not work there, because browsers allow the clipboard only on HTTPS pages and `localhost`.
 
+## Tune the clouds
+
+A pause button in the top right corner stops and starts the animation. The browser remembers the choice. Without a stored choice, the animation follows the "reduce motion" setting of the system.
+
+A cog button next to it opens a panel that changes the cloud while the page runs. Every visitor has it. It has controls for the theme, the opacity, the characters and their weight, the amount and size of the cloud, the motion, and the lighter area around the text. It also shows how long each update of the cloud takes.
+
+The panel changes the page only in your browser. It keeps your changes in the browser's local storage until you press Reset all. A dot on the cog shows that changes are kept. The box at the bottom lists the values that differ from the defaults. To make them the defaults, copy them into `settings` in `public/cloud.js`, and the opacity into `--cloud` in `public/style.css`.
+
+## Speed on slow devices
+
+The page measures how long each update of the cloud takes. If the median of two 2-second windows in a row is over 20 ms, the characters grow one step, which leaves fewer of them to draw. There are two steps, to 1.25 and 1.6 times the font size. The characters do not shrink again until the browser tab closes.
+
 ## Run the tests
 
 ```sh

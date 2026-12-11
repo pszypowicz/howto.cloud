@@ -6,7 +6,7 @@
 	--muted: #565c66;
 	--rule: rgb(14 16 19 / 0.22);
 	--accent: #1f5eff;
-	--cloud: rgb(14 16 19 / 0.22);
+	--cloud: rgb(14 16 19 / 0.8);
 
 	--sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 	--gutter: clamp(1.5rem, 5vw, 4.5rem);
@@ -19,7 +19,7 @@
 		--muted: #969ca6;
 		--rule: rgb(236 238 241 / 0.26);
 		--accent: #7aa2ff;
-		--cloud: rgb(236 238 241 / 0.22);
+		--cloud: rgb(236 238 241 / 0.5);
 	}
 }
 
@@ -54,6 +54,58 @@ body {
 	height: 100%;
 	z-index: -1;
 	pointer-events: none;
+}
+
+/* The buttons in the top right corner: the animation switch from cloud.js, and a slot that
+   tune.js fills with the settings button. */
+.corner {
+	position: fixed;
+	top: 1rem;
+	right: 1rem;
+	z-index: 10;
+	display: flex;
+	gap: 0.5rem;
+	align-items: flex-start;
+	--button-size: 2.25rem;
+}
+
+.corner-slot {
+	min-width: var(--button-size);
+	min-height: var(--button-size);
+}
+
+.motion {
+	display: grid;
+	place-items: center;
+	width: var(--button-size);
+	height: var(--button-size);
+	padding: 0;
+	border: 1px solid var(--rule);
+	border-radius: 50%;
+	background: var(--bg);
+	color: var(--muted);
+	cursor: pointer;
+}
+
+.motion:hover {
+	color: var(--fg);
+}
+
+.motion:focus-visible {
+	outline: auto;
+}
+
+.motion svg {
+	width: 1.125rem;
+	height: 1.125rem;
+	fill: currentColor;
+}
+
+/* Bigger targets for fingers. */
+@media (pointer: coarse) {
+	.corner {
+		--button-size: 2.75rem;
+	}
 }
 
 .wordmark {
@@ -202,6 +254,7 @@ h1 span {
 
 @media print {
 	.sky,
+	.corner,
 	.challenge,
 	.status {
 		display: none;
