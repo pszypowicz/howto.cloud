@@ -36,6 +36,19 @@ function post(body, headers = {}) {
 
 const passed = { success: true, action: "contact", hostname: "howto.cloud", "error-codes": [] };
 
+function streamOf(chunks) {
+	return new ReadableStream({
+		pull(controller) {
+			const chunk = chunks.shift();
+			if (chunk) {
+				controller.enqueue(chunk);
+			} else {
+				controller.close();
+			}
+		},
+	});
+}
+
 beforeEach(() => {
 	siteverifyCalls = [];
 });
@@ -86,6 +99,43 @@ describe("/api/contact", () => {
 		const response = await worker.fetch(post({ token: "t" }), baseEnv);
 		assert.equal(response.status, 503);
 		assert.deepEqual(await response.json(), { error: "unavailable" });
+	});
+
+	it("answers 503 when siteverify returns an error status", async () => {
+		globalThis.fetch = async () => new Response("", { status: 500 });
+		const response = await worker.fetch(post({ token: "t" }), baseEnv);
+		assert.equal(response.status, 503);
+	});
+
+	it("reads a multi-chunk body with a character split across chunks", async () => {
+		mockSiteverify(passed);
+		const bytes = new TextEncoder().encode(JSON.stringify({ token: "tóken" }));
+		const split = bytes.indexOf(0xc3) + 1; // between the two bytes of "ó"
+		const body = streamOf([bytes.slice(0, split), bytes.slice(split)]);
+		const response = await worker.fetch(new Request("https://howto.cloud/api/contact", { method: "POST", body, duplex: "half" }), baseEnv);
+		assert.equal(response.status, 200);
+		assert.equal(siteverifyCalls[0].response, "tóken");
+	});
+
+	it("accepts a body of exactly the size limit and rejects one byte more", async () => {
+		mockSiteverify(passed);
+		const json = JSON.stringify({ token: "t" });
+		const exact = json + " ".repeat(4096 - json.length);
+		assert.equal((await worker.fetch(post(exact), baseEnv)).status, 200);
+		assert.equal((await worker.fetch(post(exact + " "), baseEnv)).status, 403);
+		assert.equal(siteverifyCalls.length, 1);
+	});
+
+	it("rejects a body stream that fails while reading", async () => {
+		mockSiteverify(passed);
+		const body = new ReadableStream({
+			pull(controller) {
+				controller.error(new Error("connection reset"));
+			},
+		});
+		const response = await worker.fetch(new Request("https://howto.cloud/api/contact", { method: "POST", body, duplex: "half" }), baseEnv);
+		assert.equal(response.status, 403);
+		assert.equal(siteverifyCalls.length, 0);
 	});
 
 	it("stops reading a streamed body without Content-Length at the size limit", async () => {
