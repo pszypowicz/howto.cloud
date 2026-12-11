@@ -18,6 +18,8 @@ const DRIFT = 0.018; // noise units per second, left to right
 const EVOLVE = 0.012; // noise units per second along the time axis
 
 const FRAME_MS = 1000 / 30;
+const FRAME_SLACK_MS = 4;
+const MAX_CELLS = 24000; // character cells per screen before the characters grow
 const FIELD_INTERVAL = 0.125; // seconds between noise field updates
 const POINTER_RADIUS = 150;
 // CSS pixels over which the cloud thins out toward the text, smaller on narrow screens.
@@ -40,6 +42,7 @@ function start(canvas, context) {
 	const pointer = { x: 0, y: 0, targetX: 0, targetY: 0, strength: 0, target: 0 };
 
 	let dpr = 1;
+	let fontSize = FONT_SIZE; // CSS pixels
 	let scale = MAX_SCALE;
 	let clearance = MAX_CLEARANCE;
 	let cellWidth = 0; // device pixels
@@ -55,6 +58,7 @@ function start(canvas, context) {
 	let fieldClock = -Infinity;
 	let lastFrame = 0;
 	let frameId = 0;
+	let needsDraw = true; // set when the atlas or the fade changes outside a field update
 
 	function layout() {
 		dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -65,9 +69,14 @@ function start(canvas, context) {
 		scale = clamp(width * SCALE_PER_WIDTH, MIN_SCALE, MAX_SCALE);
 		clearance = clamp(width * CLEARANCE_PER_WIDTH, MIN_CLEARANCE, MAX_CLEARANCE);
 
-		context.font = `${FONT_SIZE * dpr}px ${MONO}`;
+		// Very large screens get bigger characters, so the work per frame stays bounded.
+		context.font = `${FONT_SIZE}px ${MONO}`;
+		const baseCells = (width / context.measureText("M").width) * (height / (FONT_SIZE * LINE_HEIGHT));
+		fontSize = FONT_SIZE * Math.max(1, Math.sqrt(baseCells / MAX_CELLS));
+
+		context.font = `${fontSize * dpr}px ${MONO}`;
 		cellWidth = Math.ceil(context.measureText("M").width);
-		cellHeight = Math.ceil(FONT_SIZE * LINE_HEIGHT * dpr);
+		cellHeight = Math.ceil(fontSize * LINE_HEIGHT * dpr);
 		cols = Math.ceil(canvas.width / cellWidth);
 		rows = Math.ceil(canvas.height / cellHeight);
 
@@ -99,6 +108,7 @@ function start(canvas, context) {
 				fade[row * cols + col] = TEXT_DENSITY + (1 - TEXT_DENSITY) * smoothstep(0, clearance, distance);
 			}
 		}
+		needsDraw = true;
 	}
 
 	function buildAtlas() {
@@ -106,7 +116,7 @@ function start(canvas, context) {
 		atlas.width = cellWidth * RAMP.length;
 		atlas.height = cellHeight;
 		const ink = atlas.getContext("2d");
-		ink.font = `${FONT_SIZE * dpr}px ${MONO}`;
+		ink.font = `${fontSize * dpr}px ${MONO}`;
 		ink.textAlign = "center";
 		ink.textBaseline = "middle";
 		ink.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--cloud").trim();
@@ -115,6 +125,7 @@ function start(canvas, context) {
 		}
 		context.clearRect(0, 0, canvas.width, canvas.height);
 		shown.fill(-1);
+		needsDraw = true;
 	}
 
 	function updateField() {
@@ -167,7 +178,8 @@ function start(canvas, context) {
 
 	function frame(now) {
 		frameId = requestAnimationFrame(frame);
-		if (now - lastFrame < FRAME_MS) {
+		// The slack absorbs vsync jitter, so every second 60 Hz frame is used.
+		if (now - lastFrame < FRAME_MS - FRAME_SLACK_MS) {
 			return;
 		}
 		clock += Math.min((now - lastFrame) / 1000, 0.1);
@@ -176,11 +188,17 @@ function start(canvas, context) {
 		if (clock - fieldClock >= FIELD_INTERVAL) {
 			updateField();
 			fieldClock = clock;
+			needsDraw = true;
 		}
 		pointer.x += (pointer.targetX - pointer.x) * 0.2;
 		pointer.y += (pointer.targetY - pointer.y) * 0.2;
 		pointer.strength += (pointer.target - pointer.strength) * 0.06;
-		draw(true);
+
+		// Between field updates, only the pointer changes what is on screen.
+		if (needsDraw || pointer.strength > 0.001 || pointer.target > 0) {
+			draw(true);
+			needsDraw = false;
+		}
 	}
 
 	function play() {
@@ -197,7 +215,9 @@ function start(canvas, context) {
 
 	function renderStill() {
 		updateField();
+		fieldClock = clock;
 		draw(false);
+		needsDraw = false;
 	}
 
 	function refresh() {
@@ -214,6 +234,7 @@ function start(canvas, context) {
 		clearTimeout(resizeTimer);
 		resizeTimer = setTimeout(() => {
 			layout();
+			renderStill(); // layout() clears the canvas, so draw at once instead of on the next frame
 			refresh();
 		}, 150);
 	});
@@ -256,6 +277,21 @@ function start(canvas, context) {
 	window.addEventListener("touchmove", touch, { passive: true });
 	window.addEventListener("touchend", touch, { passive: true });
 	window.addEventListener("touchcancel", () => (pointer.target = 0), { passive: true });
+
+	// While the page fits on the screen, a one-finger drag moves only the cloud.
+	// The page does not scroll or bounce. Pinch zoom, and panning while zoomed in, still work.
+	window.addEventListener(
+		"touchmove",
+		(event) => {
+			const root = document.documentElement;
+			const fits = root.scrollHeight <= window.innerHeight + 1 && root.scrollWidth <= window.innerWidth + 1;
+			const zoomed = (window.visualViewport?.scale ?? 1) > 1.01;
+			if (event.cancelable && event.touches.length === 1 && fits && !zoomed && !reducedMotion.matches) {
+				event.preventDefault();
+			}
+		},
+		{ passive: false },
+	);
 
 	// The text block moves on scroll and changes size when the email address appears.
 	const refreshFade = () => {
