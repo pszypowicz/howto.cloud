@@ -1,0 +1,275 @@
+/* The cloud tuning panel from tune.js. It uses the page's own colors, so it follows the theme. */
+
+/* The panel sits in the corner slot of style.css. The open settings hang below the buttons, so
+   opening them moves nothing. */
+.tune {
+	position: relative;
+	color: var(--fg);
+	font: 12px/1.4 var(--sans);
+}
+
+/* The cog button opens and closes the panel. It stays in the corner while the settings scroll. */
+.tune summary {
+	position: relative;
+	display: grid;
+	place-items: center;
+	width: var(--button-size, 2.25rem);
+	height: var(--button-size, 2.25rem);
+	margin-left: auto;
+	border: 1px solid var(--rule);
+	border-radius: 50%;
+	background: var(--bg);
+	color: var(--muted);
+	cursor: pointer;
+	list-style: none;
+}
+
+/* A dot on the cog shows that this browser keeps changed settings. */
+.tune summary.is-custom::after {
+	content: "";
+	position: absolute;
+	top: 1px;
+	right: 1px;
+	width: 0.5rem;
+	height: 0.5rem;
+	border-radius: 50%;
+	background: var(--accent);
+}
+
+.tune summary::-webkit-details-marker {
+	display: none;
+}
+
+.tune summary:hover,
+.tune details[open] summary {
+	color: var(--fg);
+}
+
+/* Keyboard focus is always visible, with the browser's own focus ring. */
+.tune summary:focus-visible,
+.tune input:focus-visible,
+.tune select:focus-visible,
+.tune button:focus-visible {
+	outline: auto;
+}
+
+/* WebKit draws no native ring around a slider, so sliders get a ring in the system focus color
+   with rounded corners, like the native ring. Browsers without that color use the accent. */
+.tune input[type="range"]:focus-visible {
+	outline: 3px solid var(--accent);
+	outline: 3px solid -webkit-focus-ring-color;
+	outline-offset: 1px;
+	border-radius: 6px;
+}
+
+.tune summary svg {
+	width: 1.25rem;
+	height: 1.25rem;
+	fill: currentColor;
+}
+
+.tune-body {
+	position: absolute;
+	top: 100%;
+	right: 0;
+	width: min(22rem, calc(100vw - 2rem));
+	max-height: calc(100vh - 5rem);
+	max-height: calc(100svh - 5rem);
+	margin-top: 0.5rem;
+	overflow: auto;
+	overscroll-behavior: contain;
+	padding: 0.5rem 0.75rem;
+	border: 1px solid var(--rule);
+	border-radius: 8px;
+	background: var(--bg);
+	background: color-mix(in srgb, var(--bg) 90%, transparent);
+	-webkit-backdrop-filter: blur(8px);
+	backdrop-filter: blur(8px);
+}
+
+.tune fieldset {
+	display: grid;
+	gap: 0.25rem;
+	margin: 0.75rem 0 0;
+	padding: 0;
+	border: 0;
+}
+
+.tune-hint {
+	position: sticky;
+	top: -0.5rem;
+	z-index: 1;
+	min-height: 4.2em; /* three lines, so a longer hint does not move the controls */
+	margin: 0.5rem 0 0;
+	padding: 0.25rem 0;
+	background: var(--bg);
+	color: var(--muted);
+}
+
+/* With a mouse, the hover hints are enough. After the Tab key, the hint line shows again. */
+@media (hover: hover) {
+	.tune-hint {
+		display: none;
+	}
+
+	.tune-body.is-keyboard .tune-hint {
+		display: block;
+	}
+}
+
+.tune legend {
+	margin-bottom: 0.25rem;
+	padding: 0;
+	color: var(--muted);
+	font-size: 11px;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+
+.tune-row {
+	display: grid;
+	grid-template-columns: 7.5rem minmax(0, 1fr) 3rem 1.25rem;
+	gap: 0.5rem;
+	align-items: center;
+}
+
+.tune input,
+.tune select,
+.tune button {
+	min-width: 0;
+	font: inherit;
+	accent-color: var(--accent);
+}
+
+.tune select,
+.tune input[type="text"] {
+	padding: 0.15rem 0.3rem;
+	border: 1px solid var(--rule);
+	border-radius: 4px;
+	background: transparent;
+	color: inherit;
+}
+
+.tune-row > label {
+	cursor: help;
+	text-decoration: underline dotted;
+	text-decoration-color: var(--rule);
+	text-underline-offset: 3px;
+}
+
+.tune-row > select {
+	grid-column: 2 / 4;
+}
+
+.tune output {
+	font-family: ui-monospace, "SF Mono", Menlo, monospace;
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+}
+
+.tune-ramp {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	grid-column: 2 / 4;
+	gap: 0.25rem;
+}
+
+.tune-ramp input {
+	font-family: ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+.tune-output {
+	margin: 0.75rem 0 0;
+	padding: 0.4rem 0.5rem;
+	border: 1px solid var(--rule);
+	border-radius: 4px;
+	font: 11px/1.4 ui-monospace, "SF Mono", Menlo, monospace;
+	white-space: pre-wrap;
+	-webkit-user-select: all;
+	user-select: all;
+}
+
+.tune-speed {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 1.25rem;
+	gap: 0.5rem;
+	align-items: center;
+	margin-top: 0.5rem;
+	color: var(--muted);
+}
+
+.tune-actions {
+	display: flex;
+	gap: 0.5rem;
+	justify-content: flex-end;
+	margin-top: 0.5rem;
+}
+
+.tune button {
+	padding: 0.2rem 0.75rem;
+	border: 1px solid var(--rule);
+	border-radius: 4px;
+	background: transparent;
+	color: inherit;
+	cursor: pointer;
+}
+
+.tune button:hover {
+	border-color: currentColor;
+}
+
+.tune .tune-undo {
+	width: 1.25rem;
+	height: 1.25rem;
+	padding: 0;
+	border: 0;
+	color: var(--accent);
+	font-size: 14px;
+	line-height: 1;
+}
+
+/* The value is already the default, so the button has nothing to do. */
+.tune .tune-undo.is-default {
+	color: var(--muted);
+	opacity: 0.35;
+}
+
+/* On a phone, the open panel leaves most of the cloud in view. */
+@media (max-width: 40rem) {
+	.tune-body {
+		max-height: 45vh;
+		max-height: 45svh;
+	}
+}
+
+/* Bigger targets for fingers. iOS zooms into a field with text under 16 px, so fields use 16 px. */
+@media (pointer: coarse) {
+	.tune-row {
+		grid-template-columns: 7rem minmax(0, 1fr) 3rem 2.25rem;
+	}
+
+	.tune-speed {
+		grid-template-columns: minmax(0, 1fr) 2.25rem;
+	}
+
+	.tune .tune-undo {
+		width: 2.25rem;
+		height: 2.25rem;
+	}
+
+	.tune select,
+	.tune input[type="text"] {
+		min-height: 2.25rem;
+		font-size: 16px;
+	}
+
+	.tune button {
+		min-height: 2.25rem;
+	}
+}
+
+@media print {
+	.tune {
+		display: none;
+	}
+}
