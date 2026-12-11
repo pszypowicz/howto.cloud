@@ -59,6 +59,7 @@ function start(canvas, context) {
 	let lastFrame = 0;
 	let frameId = 0;
 	let needsDraw = true; // set when the atlas or the fade changes outside a field update
+	let drawn = { x: NaN, y: NaN, strength: 0 }; // pointer state of the last drawn frame
 
 	function layout() {
 		dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -186,23 +187,35 @@ function start(canvas, context) {
 		lastFrame = now;
 
 		if (clock - fieldClock >= FIELD_INTERVAL) {
-			if (bitmapMismatch()) {
-				relayout();
-				return;
-			}
-			updateField();
 			fieldClock = clock;
-			needsDraw = true;
+			if (bitmapMismatch()) {
+				// Wait for the debounced layout instead of laying out on every check during a resize.
+				if (!resizeTimer) {
+					scheduleLayout();
+				}
+			} else {
+				updateField();
+				needsDraw = true;
+			}
 		}
-		pointer.x += (pointer.targetX - pointer.x) * 0.2;
-		pointer.y += (pointer.targetY - pointer.y) * 0.2;
-		pointer.strength += (pointer.target - pointer.strength) * 0.06;
+		pointer.x = approach(pointer.x, pointer.targetX, 0.2, 0.5);
+		pointer.y = approach(pointer.y, pointer.targetY, 0.2, 0.5);
+		pointer.strength = approach(pointer.strength, pointer.target, 0.06, 0.002);
 
-		// Between field updates, only the pointer changes what is on screen.
-		if (needsDraw || pointer.strength > 0.001 || pointer.target > 0) {
-			draw(true);
-			needsDraw = false;
+		// Between field updates, only a moving or fading pointer changes what is on screen.
+		const pointerChanged =
+			(pointer.strength > 0 || drawn.strength > 0) &&
+			(pointer.x !== drawn.x || pointer.y !== drawn.y || pointer.strength !== drawn.strength);
+		if (needsDraw || pointerChanged) {
+			paint(true);
 		}
+	}
+
+	// Draws the changed cells and remembers which pointer state is on screen.
+	function paint(usePointer) {
+		draw(usePointer);
+		drawn = usePointer ? { x: pointer.x, y: pointer.y, strength: pointer.strength } : { x: NaN, y: NaN, strength: 0 };
+		needsDraw = false;
 	}
 
 	function play() {
@@ -220,8 +233,7 @@ function start(canvas, context) {
 	function renderStill() {
 		updateField();
 		fieldClock = clock;
-		draw(false);
-		needsDraw = false;
+		paint(false);
 	}
 
 	function refresh() {
@@ -248,26 +260,25 @@ function start(canvas, context) {
 
 	function relayout() {
 		clearTimeout(resizeTimer);
+		resizeTimer = 0;
 		layout();
 		renderStill(); // layout() clears the canvas, so draw at once instead of on the next frame
-		refresh();
+		pause();
+		play();
 	}
 
-	// Mobile browsers can discard a hidden page's canvas, so draw every cell again.
+	// Mobile browsers can discard a hidden page's canvas, so draw every cell again at once.
 	function repaint() {
 		context.clearRect(0, 0, canvas.width, canvas.height);
 		shown.fill(-1);
-		needsDraw = true;
-		if (reducedMotion.matches) {
-			draw(false);
-		}
+		paint(!reducedMotion.matches);
 	}
 
 	let resizeTimer = 0;
-	const scheduleLayout = () => {
+	function scheduleLayout() {
 		clearTimeout(resizeTimer);
 		resizeTimer = setTimeout(relayout, 100);
-	};
+	}
 	window.addEventListener("resize", scheduleLayout);
 	new ResizeObserver(() => {
 		if (bitmapMismatch()) {
@@ -275,11 +286,14 @@ function start(canvas, context) {
 		}
 	}).observe(canvas);
 	window.addEventListener("pageshow", (event) => {
-		if (event.persisted) {
+		if (!event.persisted) {
+			return;
+		}
+		if (bitmapMismatch()) {
+			relayout();
+		} else {
 			repaint();
-			if (bitmapMismatch()) {
-				relayout();
-			}
+			play();
 		}
 	});
 
@@ -428,4 +442,9 @@ function lerp(a, b, t) {
 
 function clamp(value, min, max) {
 	return Math.min(max, Math.max(min, value));
+}
+
+/** Moves `value` a step toward `target`, and snaps to it once closer than `snap`. */
+function approach(value, target, rate, snap) {
+	return Math.abs(target - value) < snap ? target : value + (target - value) * rate;
 }
