@@ -62,8 +62,14 @@ body {
 	letter-spacing: -0.01em;
 }
 
+/* The card sits at the bottom of the screen, so anything in it that grows pushes the
+   text up. What can appear later (the challenge, the address, messages) has a fixed
+   size or appears above the name, where growing moves nothing. */
 .card {
+	display: flex;
+	flex-direction: column;
 	align-self: end;
+	min-width: 0;
 	max-width: 46rem;
 }
 
@@ -73,6 +79,7 @@ h1 {
 	font-weight: 650;
 	line-height: 0.95;
 	letter-spacing: -0.04em;
+	overflow-wrap: anywhere; /* only breaks a word when very large text cannot fit */
 }
 
 h1 span {
@@ -129,33 +136,53 @@ h1 span {
 	border-radius: 2px;
 }
 
-.links button:disabled {
+.links button[aria-disabled="true"] {
 	cursor: progress;
 	color: var(--muted);
 }
 
+/* Wide enough for the revealed address and its Copy button, so the reveal does not
+   reflow the links. It never exceeds the row, so large text sizes still fit. */
 .contact {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: baseline;
-	gap: 0.75rem;
+	gap: 0 0.75rem;
+	min-width: min(12.75em, 100%);
+	overflow-wrap: anywhere;
 }
 
+/* The padding enlarges the touch target. The negative margin keeps the text in place. */
 .contact .copy {
-	border-bottom-color: transparent;
+	margin: -0.5em -0.4em;
+	padding: 0.5em 0.4em;
+	border-bottom: 0;
 	color: var(--muted);
 	font-size: 0.875em;
+}
+
+/* An interactive challenge is rare. It appears above the name, so nothing moves. */
+.challenge {
+	order: -1;
+	margin-bottom: 1.5rem;
 }
 
 .challenge:empty {
 	display: none;
 }
 
-.challenge {
-	margin-top: 1.5rem;
-}
-
+/* One line with a fixed height, so a message never moves the text. */
 .status {
 	min-height: 1.4em;
+	margin: 1rem 0 0;
+	overflow: hidden;
+	font-size: 0.9375rem;
+	color: var(--muted);
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.note {
 	margin: 1rem 0 0;
 	font-size: 0.9375rem;
 	color: var(--muted);
