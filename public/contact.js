@@ -4,6 +4,11 @@
 const TURNSTILE_URL = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 const ACTION = "contact";
 
+// Local development uses Turnstile's public testing site key, which pairs with
+// the testing secret in .dev.vars. The production key only pairs with the production secret.
+const TEST_SITEKEY = "1x00000000000000000000AA";
+const LOCAL_HOSTNAMES = new Set(["localhost", "127.0.0.1"]);
+
 const contact = document.querySelector("[data-contact]");
 const button = contact?.querySelector("button");
 const challenge = document.querySelector("[data-turnstile]");
@@ -68,7 +73,7 @@ function solve(turnstile) {
 	}
 	return new Promise((resolve, reject) => {
 		widgetId = turnstile.render(challenge, {
-			sitekey: challenge.dataset.sitekey,
+			sitekey: LOCAL_HOSTNAMES.has(location.hostname) ? TEST_SITEKEY : challenge.dataset.sitekey,
 			action: ACTION,
 			appearance: "interaction-only",
 			callback: resolve,
