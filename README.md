@@ -20,14 +20,18 @@ node --test
 
 ## Deploy
 
-The first deployment needs these steps. Later deployments need only `wrangler deploy`.
+Every push to `main` deploys the site. Cloudflare Workers Builds runs `npx wrangler deploy` for each push. You can also deploy from your computer with `wrangler deploy`.
+
+### First setup
+
+The first deployment needed these steps:
 
 1. In the Cloudflare dashboard, create a Turnstile widget in managed mode for `howto.cloud`, `localhost` and `127.0.0.1`.
 2. Put the widget's site key in the `data-sitekey` attribute in `public/index.html`.
 3. Run `wrangler secret put TURNSTILE_SECRET` and paste the widget's secret key.
 4. Run `wrangler secret put CONTACT_EMAIL` and type the address to show.
-5. Run `wrangler deploy`.
-6. In the Worker settings, add `howto.cloud` as a custom domain.
+5. Run `wrangler deploy`. The custom domain in `wrangler.jsonc` attaches `howto.cloud` to the Worker.
+6. In the Worker settings, under Builds, connect this GitHub repository with `main` as the production branch.
 
 `TURNSTILE_HOSTNAMES` in `wrangler.jsonc` lists the hostnames that tokens must come from. If you serve the site on another hostname, add it there.
 
