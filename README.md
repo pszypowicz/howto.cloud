@@ -12,6 +12,8 @@ You need Node.js and Wrangler.
 2. Run `wrangler dev`.
 3. Open <http://127.0.0.1:8787>.
 
+On `localhost`, private network addresses and `.local` names, the page uses Turnstile's testing site key instead of the production key. To test on a phone, run `wrangler dev --ip 0.0.0.0` and open the computer's network address on the phone. The Copy button does not work there, because browsers allow the clipboard only on HTTPS pages and `localhost`.
+
 ## Run the tests
 
 ```sh
@@ -26,7 +28,7 @@ Every push to `main` deploys the site. Cloudflare Workers Builds runs `npx wrang
 
 The first deployment needed these steps:
 
-1. In the Cloudflare dashboard, create a Turnstile widget in managed mode for `howto.cloud`, `localhost` and `127.0.0.1`.
+1. In the Cloudflare dashboard, create a Turnstile widget in managed mode for `howto.cloud`.
 2. Put the widget's site key in the `data-sitekey` attribute in `public/index.html`.
 3. Run `wrangler secret put TURNSTILE_SECRET` and paste the widget's secret key.
 4. Run `wrangler secret put CONTACT_EMAIL` and type the address to show.
