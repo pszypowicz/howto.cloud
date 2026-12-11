@@ -54,7 +54,7 @@ async function revealContact(request, env) {
 		result = await response.json();
 	} catch (error) {
 		console.error("contact: siteverify failed", String(error));
-		return forbidden();
+		return json({ error: "unavailable" }, 503);
 	}
 
 	if (result.success !== true) {
@@ -82,8 +82,8 @@ async function readToken(request) {
 		return null;
 	}
 	try {
-		const text = await request.text();
-		if (text.length > MAX_BODY_BYTES) {
+		const text = await readText(request.body, MAX_BODY_BYTES);
+		if (text === null) {
 			return null;
 		}
 		const { token } = JSON.parse(text);
@@ -91,9 +91,41 @@ async function readToken(request) {
 			return token;
 		}
 	} catch {
-		// Malformed JSON is treated like a missing token.
+		// Malformed JSON or a broken stream is treated like a missing token.
 	}
 	return null;
+}
+
+/**
+ * Reads a body stream as UTF-8 text, or returns null when it exceeds `limit` bytes.
+ * Counting while reading also bounds bodies sent without a Content-Length header.
+ */
+async function readText(body, limit) {
+	if (!body) {
+		return "";
+	}
+	const reader = body.getReader();
+	const chunks = [];
+	let size = 0;
+	for (;;) {
+		const { done, value } = await reader.read();
+		if (done) {
+			break;
+		}
+		size += value.byteLength;
+		if (size > limit) {
+			await reader.cancel();
+			return null;
+		}
+		chunks.push(value);
+	}
+	const bytes = new Uint8Array(size);
+	let offset = 0;
+	for (const chunk of chunks) {
+		bytes.set(chunk, offset);
+		offset += chunk.byteLength;
+	}
+	return new TextDecoder().decode(bytes);
 }
 
 function forbidden() {

@@ -84,7 +84,30 @@ describe("/api/contact", () => {
 	it("fails closed when siteverify is unreachable", async () => {
 		mockSiteverify(new Error("network down"));
 		const response = await worker.fetch(post({ token: "t" }), baseEnv);
+		assert.equal(response.status, 503);
+		assert.deepEqual(await response.json(), { error: "unavailable" });
+	});
+
+	it("stops reading a streamed body without Content-Length at the size limit", async () => {
+		mockSiteverify(passed);
+		let pulled = 0;
+		const chunk = new Uint8Array(1024).fill(0x20);
+		const body = new ReadableStream({
+			pull(controller) {
+				pulled++;
+				if (pulled > 1000) {
+					controller.close();
+				} else {
+					controller.enqueue(chunk);
+				}
+			},
+		});
+		const request = new Request("https://howto.cloud/api/contact", { method: "POST", body, duplex: "half" });
+		assert.equal(request.headers.get("Content-Length"), null);
+		const response = await worker.fetch(request, baseEnv);
 		assert.equal(response.status, 403);
+		assert.ok(pulled < 10, `read ${pulled} chunks of 1 KiB`);
+		assert.equal(siteverifyCalls.length, 0);
 	});
 
 	it("rejects missing, empty and oversized tokens without calling siteverify", async () => {
