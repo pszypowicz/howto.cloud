@@ -1,13 +1,18 @@
 // Background effect: a slowly drifting cloud drawn with ASCII characters.
 // The cloud is a 3D noise field. Two axes map to the screen, the third is time,
-// so the shapes change as they drift. The pointer thins the cloud around it.
+// so the shapes change as they drift. The mouse pointer, or a finger on a touch
+// screen, thins the cloud around it.
 
 const RAMP = " .:-=+*#";
 const FONT_SIZE = 13;
 const LINE_HEIGHT = 1.25;
 const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace';
 
-const SCALE = 230; // CSS pixels per noise unit, vertically
+// CSS pixels per noise unit, vertically. Narrow screens use a smaller scale,
+// so a phone shows several clouds instead of a part of one.
+const SCALE_PER_WIDTH = 0.16;
+const MIN_SCALE = 120;
+const MAX_SCALE = 230;
 const STRETCH = 1.9; // clouds are wider than they are tall
 const DRIFT = 0.018; // noise units per second, left to right
 const EVOLVE = 0.012; // noise units per second along the time axis
@@ -15,7 +20,10 @@ const EVOLVE = 0.012; // noise units per second along the time axis
 const FRAME_MS = 1000 / 30;
 const FIELD_INTERVAL = 0.125; // seconds between noise field updates
 const POINTER_RADIUS = 150;
-const TEXT_CLEARANCE = 140; // CSS pixels over which the cloud thins out toward the text
+// CSS pixels over which the cloud thins out toward the text, smaller on narrow screens.
+const CLEARANCE_PER_WIDTH = 0.1;
+const MIN_CLEARANCE = 60;
+const MAX_CLEARANCE = 140;
 const TEXT_DENSITY = 0.25; // remaining cloud density behind the text
 
 const canvas = document.querySelector(".sky");
@@ -32,6 +40,8 @@ function start(canvas, context) {
 	const pointer = { x: 0, y: 0, targetX: 0, targetY: 0, strength: 0, target: 0 };
 
 	let dpr = 1;
+	let scale = MAX_SCALE;
+	let clearance = MAX_CLEARANCE;
 	let cellWidth = 0; // device pixels
 	let cellHeight = 0;
 	let cols = 0;
@@ -52,6 +62,8 @@ function start(canvas, context) {
 		const height = canvas.clientHeight;
 		canvas.width = Math.round(width * dpr);
 		canvas.height = Math.round(height * dpr);
+		scale = clamp(width * SCALE_PER_WIDTH, MIN_SCALE, MAX_SCALE);
+		clearance = clamp(width * CLEARANCE_PER_WIDTH, MIN_CLEARANCE, MAX_CLEARANCE);
 
 		context.font = `${FONT_SIZE * dpr}px ${MONO}`;
 		cellWidth = Math.ceil(context.measureText("M").width);
@@ -84,7 +96,7 @@ function start(canvas, context) {
 				const x = (col + 0.5) * cssCellWidth;
 				const dx = Math.max(box.left - x, 0, x - box.right);
 				const distance = Math.sqrt(dx * dx + dy * dy);
-				fade[row * cols + col] = TEXT_DENSITY + (1 - TEXT_DENSITY) * smoothstep(0, TEXT_CLEARANCE, distance);
+				fade[row * cols + col] = TEXT_DENSITY + (1 - TEXT_DENSITY) * smoothstep(0, clearance, distance);
 			}
 		}
 	}
@@ -111,9 +123,9 @@ function start(canvas, context) {
 		const z = seed.z + clock * EVOLVE;
 		const xOffset = seed.x - clock * DRIFT;
 		for (let row = 0; row < rows; row++) {
-			const ny = seed.y + ((row + 0.5) * cssCellHeight) / SCALE;
+			const ny = seed.y + ((row + 0.5) * cssCellHeight) / scale;
 			for (let col = 0; col < cols; col++) {
-				const nx = xOffset + ((col + 0.5) * cssCellWidth) / (SCALE * STRETCH);
+				const nx = xOffset + ((col + 0.5) * cssCellWidth) / (scale * STRETCH);
 				field[row * cols + col] = smoothstep(0.46, 0.8, fbm(nx, ny, z));
 			}
 		}
@@ -206,22 +218,44 @@ function start(canvas, context) {
 		}, 150);
 	});
 
+	function aim(x, y) {
+		if (pointer.strength < 0.01) {
+			pointer.x = x;
+			pointer.y = y;
+		}
+		pointer.targetX = x;
+		pointer.targetY = y;
+		pointer.target = 1;
+	}
+
+	// Mouse: the cloud opens around the pointer while it is over the page.
 	window.addEventListener(
 		"pointermove",
 		(event) => {
-			if (pointer.strength < 0.01) {
-				pointer.x = event.clientX;
-				pointer.y = event.clientY;
+			if (event.pointerType === "mouse") {
+				aim(event.clientX, event.clientY);
 			}
-			pointer.targetX = event.clientX;
-			pointer.targetY = event.clientY;
-			pointer.target = event.pointerType === "mouse" ? 1 : 0;
 		},
 		{ passive: true },
 	);
 	document.documentElement.addEventListener("pointerleave", () => {
 		pointer.target = 0;
 	});
+
+	// Touch: the cloud opens under the finger and closes after the finger lifts.
+	// Touch events keep firing while the page scrolls, and pointer events do not.
+	const touch = (event) => {
+		const point = event.touches[0];
+		if (point) {
+			aim(point.clientX, point.clientY);
+		} else {
+			pointer.target = 0;
+		}
+	};
+	window.addEventListener("touchstart", touch, { passive: true });
+	window.addEventListener("touchmove", touch, { passive: true });
+	window.addEventListener("touchend", touch, { passive: true });
+	window.addEventListener("touchcancel", () => (pointer.target = 0), { passive: true });
 
 	// The text block moves on scroll and changes size when the email address appears.
 	const refreshFade = () => {
@@ -299,4 +333,8 @@ function fbm(x, y, z) {
 
 function lerp(a, b, t) {
 	return a + (b - a) * t;
+}
+
+function clamp(value, min, max) {
+	return Math.min(max, Math.max(min, value));
 }
